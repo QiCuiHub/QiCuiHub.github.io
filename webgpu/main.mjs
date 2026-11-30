@@ -12,7 +12,7 @@ export function startWebGPU(container, device) {
     const maxPixels = initWebGPU(canvas, container, device);
     container.replaceChildren(debug, canvas);
 
-    const targetFPS = 120;
+    const targetFPS = 60;
     const frameInterval = 1000 / targetFPS;
     const ZOOM_SENSITIVITY = 0.99;
     const SCROLL_ZOOM_SENSITIVITY = 0.84;
@@ -226,7 +226,7 @@ export function startWebGPU(container, device) {
         lastFpsTime = timestamp;
 
         const elapsed = lastRenderTime > 0 ? (timestamp - lastRenderTime) : frameInterval;
-        const delta = Math.min(elapsed / (1000 / 60), 4.0);
+        const delta = Math.min(elapsed / frameInterval, 4.0);
         lastRenderTime = timestamp;
 
         const decimalPlaces = Math.max(40, (scale.e < 0 ? -scale.e : 0) + 20);

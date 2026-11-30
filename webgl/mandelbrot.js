@@ -82,7 +82,7 @@ class MandelbrotMesh {
 
 // App
 const app = new PIXI.Application(resolution)
-app.ticker.maxFPS = 120
+app.ticker.maxFPS = 60
 
 const hammer = new Hammer(app.view)
 hammer.add(new Hammer.Pan({ direction: Hammer.DIRECTION_ALL, threshold: 0 }))
