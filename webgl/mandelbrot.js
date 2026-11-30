@@ -11,36 +11,36 @@ const resolution = {
 }
 
 class MandelbrotMesh {
-    constructor(app, resolution, resolutionScale){
-        this.width  = resolution.width * resolutionScale
+    constructor(app, resolution, resolutionScale) {
+        this.width = resolution.width * resolutionScale
         this.height = resolution.height * resolutionScale
         this.resolutionScale = resolutionScale
 
         this.state = {
-            center     : [-0.5, 0.0],
-            scale      : 2.4 / Math.min(this.height, this.width),
-            iterations : DEFAULT_ITERATIONS
+            center: [-0.5, 0.0],
+            scale: 2.4 / Math.min(this.height, this.width),
+            iterations: DEFAULT_ITERATIONS
         }
 
         this.movementSpeed = this.state.scale * resolutionScale
 
         let uniforms = {
-            center     : [
+            center: [
                 ...MandelbrotMesh._split(this.state.center[0]),
                 ...MandelbrotMesh._split(this.state.center[1])
             ],
-            offset     : [this.width / 2.0, this.height / 2.0],
-            scale      : MandelbrotMesh._split(this.state.scale),
-            zero       : [0.00000000000001, 0.00000000000001],
-            iterations : this.state.iterations,
+            offset: [this.width / 2.0, this.height / 2.0],
+            scale: MandelbrotMesh._split(this.state.scale),
+            zero: [0.00000000000001, 0.00000000000001],
+            iterations: this.state.iterations,
         }
 
         // full canvas quad
         let vertices = [
             -this.width, -this.height,
-             this.width, -this.height,
-             this.width,  this.height,
-            -this.width,  this.height
+            this.width, -this.height,
+            this.width, this.height,
+            -this.width, this.height
         ]
 
         let geometry = new PIXI.Geometry()
@@ -82,17 +82,14 @@ class MandelbrotMesh {
 
 // App
 const app = new PIXI.Application(resolution)
-const hammer = new Hammer(app.view)
-hammer.add( new Hammer.Pan({ direction: Hammer.DIRECTION_ALL, threshold: 0 }) )
-hammer.add( new Hammer.Pinch({ threshold: 0 }) )
+app.ticker.maxFPS = 120
 
-// Get debug info
-const gl = app.renderer.context.gl
-const debugInfo = gl.getExtension('WEBGL_debug_renderer_info')
-const renderer = gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)
+const hammer = new Hammer(app.view)
+hammer.add(new Hammer.Pan({ direction: Hammer.DIRECTION_ALL, threshold: 0 }))
+hammer.add(new Hammer.Pinch({ threshold: 0 }))
 
 // Add to canvas
-const coords = new PIXI.Text('', {fontFamily : 'Arial', fontSize: 12, fill : 0x00ff00, align : 'left'})
+const coords = new PIXI.Text('', { fontFamily: 'Arial', fontSize: 12, fill: 0x00ff00, align: 'left' })
 const baseMesh = new MandelbrotMesh(app, resolution, 1)
 const hdMesh = new MandelbrotMesh(app, resolution, 2)
 
@@ -130,27 +127,42 @@ let baseScale = null
 let baseMs = null
 
 window.addEventListener('keydown', (e) => {
-    if (!(e.key in keyState)){
+    if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return
+
+    if (e.key === 'f' || e.key === 'F') {
+        document.getElementById("app").classList.toggle('full-window')
+        resizeApp()
+        return
+    }
+
+    if (e.key === 'd' || e.key === 'D') {
+        showDebug = !showDebug
+        app.ticker.start()
+        return
+    }
+
+    if (!(e.key in keyState)) {
         keyState[e.key] = true
         keyStateLen += 1
     }
 
-    if (e.key === 'd') showDebug = !showDebug
     app.ticker.start()
 }, true)
 
 window.addEventListener('keyup', (e) => {
-    if (e.key in keyState){
+    if (e.key === 'd' || e.key === 'D' || e.key === 'f' || e.key === 'F') return
+
+    if (e.key in keyState) {
         delete keyState[e.key]
         keyStateLen -= 1
     }
-},true)
+}, true)
 
 window.addEventListener('wheel', (e) => {
     // only scroll when mouse over canvas
-    if (mouseover){
+    if (mouseover) {
 
-        if (scrolling === null && !app.ticker.started){
+        if (scrolling === null && !app.ticker.started) {
             scrolling = setTimeout(
                 () => {
                     scrolling = null
@@ -162,12 +174,12 @@ window.addEventListener('wheel', (e) => {
 
         for (var mesh of meshes) {
             // zoom in
-            if (Math.sign(e.deltaY) > 0){
+            if (Math.sign(e.deltaY) > 0) {
                 mesh.state.scale /= SCROLL_ZOOM_SENSITIVITY
                 mesh.movementSpeed /= SCROLL_ZOOM_SENSITIVITY
 
-            // zoom out
-            }else {
+                // zoom out
+            } else {
                 mesh.state.scale *= SCROLL_ZOOM_SENSITIVITY
                 mesh.movementSpeed *= SCROLL_ZOOM_SENSITIVITY
             }
@@ -177,14 +189,14 @@ window.addEventListener('wheel', (e) => {
     }
 }, true)
 
-app.view.onmouseover = () => {mouseover = true}
-app.view.onmouseout = () => {mouseover = false}
+app.view.onmouseover = () => { mouseover = true }
+app.view.onmouseout = () => { mouseover = false }
 
 // Mobile controls
 hammer
     .on('panstart', (e) => {
         mousemoving = true
-        prevCoord = {x: e.deltaX, y: e.deltaY}
+        prevCoord = { x: e.deltaX, y: e.deltaY }
         app.ticker.start()
     })
     .on('panmove', (e) => {
@@ -193,7 +205,7 @@ hammer
             mesh.state.center[1] += mesh.movementSpeed * (e.deltaY - prevCoord.y)
         }
 
-        prevCoord = {x: e.deltaX, y: e.deltaY}
+        prevCoord = { x: e.deltaX, y: e.deltaY }
     })
     .on('panend', (e) => {
         mousemoving = false
@@ -229,81 +241,81 @@ app.ticker.add((delta) => {
         compZoom = Math.pow(ZOOM_SENSITIVITY, delta * 2)
 
         // Up
-        if (keyState['ArrowUp']){
+        if (keyState['ArrowUp']) {
             mesh.state.center[1] += compSpeed
         }
 
         // Down
-        if (keyState['ArrowDown']){
+        if (keyState['ArrowDown']) {
             mesh.state.center[1] -= compSpeed
         }
 
         // Pan Left
-        if (keyState['ArrowRight']){
+        if (keyState['ArrowRight']) {
             mesh.state.center[0] += compSpeed
         }
 
         // Pan Right
-        if (keyState['ArrowLeft']){
+        if (keyState['ArrowLeft']) {
             mesh.state.center[0] -= compSpeed
         }
 
         // Zoom in - Q
-        if (keyState['q']){
+        if (keyState['q']) {
             mesh.state.scale *= compZoom
             mesh.movementSpeed *= compZoom
         }
 
         // Zoom out - W
-        if (keyState['w']){
+        if (keyState['w']) {
             mesh.state.scale /= compZoom
             mesh.movementSpeed /= compZoom
         }
 
         // Increase iterations - A
-        if (keyState['a']){
+        if (keyState['a']) {
             mesh.state.iterations += delta
         }
 
         // Decrease iterations - S
-        if (keyState['s']){
+        if (keyState['s']) {
             mesh.state.iterations -= delta
         }
 
         mesh.update()
     }
 
-    if (keyStateLen === 0 && !mousemoving && scrolling === null){
+    const idle = keyStateLen === 0 && !mousemoving && scrolling === null
+    SSAASprite.visible = idle
+
+    avgFPS = 0.9 * avgFPS + 0.1 * app.ticker.FPS
+
+    if (showDebug) {
+        coords.text = "renderer: (webgl) emulated double-single" +
+            "\nx: " + baseMesh.state.center[0] +
+            "\ny: " + baseMesh.state.center[1] +
+            "\ns: " + baseMesh.state.scale +
+            "\niterations: " + Math.floor(baseMesh.state.iterations) +
+            "\nrendering: " + !SSAASprite.visible +
+            "\nfps: " + Math.floor(avgFPS)
+    } else coords.text = ""
+
+    if (idle) {
         app.ticker.stop()
         SSAAPass()
-
-    } else {
-        SSAASprite.visible = false
     }
-
-    avgFPS = 0.9 * avgFPS + (0.1 * app.ticker.FPS)
-
-    if (showDebug){
-        coords.text = "renderer: " + renderer +
-                    "\nx: " + baseMesh.state.center[0] +
-                    "\ny: " + baseMesh.state.center[1] +
-                    "\ns: " + baseMesh.state.scale +
-                    "\niterations: " + Math.floor(baseMesh.state.iterations) +
-                    "\nrendering: " + !SSAASprite.visible +
-                    "\nfps: " + Math.floor(avgFPS)
-    } else coords.text = ""
 })
 
 app.ticker.stop()
 
 // resize app on window resize
-window.addEventListener("resize", () => {
+const resizeApp = () => {
     let newW = document.getElementById("app").offsetWidth + 1
     let newH = document.getElementById("app").offsetHeight + 1
 
     app.renderer.resize(newW, newH)
 
-    for (var mesh of meshes){
+    for (var mesh of meshes) {
         mesh.resize(newW, newH)
     }
 
@@ -312,7 +324,9 @@ window.addEventListener("resize", () => {
     SSAASprite.width = newW
     SSAASprite.height = newH
     SSAAPass()
-})
+}
+
+window.addEventListener("resize", resizeApp)
 
 // remove loader and add app to dom
 let appElement = document.getElementById("app")
@@ -326,4 +340,4 @@ appElement.onwheel = e => e.preventDefault()
 SSAAPass()
 
 // ios not loading sometimes need rerender
-setTimeout(() => {SSAAPass()}, 1000)
+setTimeout(() => { SSAAPass() }, 1000)

@@ -1,83 +1,155 @@
 <!DOCTYPE html>
 
 <html lang="en">
-    <head>
-        <title>qicui.dev</title>
-        <link href="css/style.css" rel="stylesheet">
-        <link href="https://fonts.googleapis.com/css?family=Montserrat&display=swap" rel="stylesheet">
-    </head>
 
-    <body>
-        <div class="outer">
-            <div class="inner">
-                <div class="grid">
-                
-                    <div id="intro" class="grid-item">
-                        <img src="assets/profile.webp" alt="Profile image"/>
-                        <div>
-                            <a class="icon" href="https://github.com/QiCuiHub">
-                                <img class="icon" src="assets/GitHub-Mark-32px.png" alt="GitHub">
-                            </a>
+<head>
+    <title>qicui.dev</title>
+    <link href="css/style.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css?family=Montserrat&display=swap" rel="stylesheet">
+</head>
 
-                            <a class="icon" href="https://www.linkedin.com/in/qi-cui-597186149/">
-                              <img class="icon" src="assets/LI-In-Bug.png" alt="LinkedIn">
-                            </a>
+<body>
+    <div class="outer">
+        <div class="inner">
+            <div class="grid">
 
-                            <a class="icon" href="https://github.com/QiCuiHub/QiCuiHub.github.io/raw/master/assets/QiCui_resume.pdf">
-                              <img class="icon" src="assets/document-text.svg" alt="Resume">
-                            </a>
-                        </div>
+                <div id="intro" class="grid-item">
+                    <img src="assets/profile.webp" alt="Profile image" />
+                    <div>
+                        <a class="icon" href="https://github.com/QiCuiHub">
+                            <img class="icon" src="assets/GitHub-Mark-32px.png" alt="GitHub">
+                        </a>
+
+                        <a class="icon" href="https://www.linkedin.com/in/qi-cui-597186149/">
+                            <img class="icon" src="assets/LI-In-Bug.png" alt="LinkedIn">
+                        </a>
+
+                        <a class="icon"
+                            href="https://github.com/QiCuiHub/QiCuiHub.github.io/raw/master/assets/QiCui_resume.pdf">
+                            <img class="icon" src="assets/document-text.svg" alt="Resume">
+                        </a>
                     </div>
+                </div>
 
-                    <div id="app" class="grid-item">
-                        <div class="loader"></div>
-                    </div>
+                <div id="app" class="grid-item">
+                    <div class="loader"></div>
+                </div>
 
-                    <div class="grid-item">
-                        <div>
-                            <h1>Hi, I'm Qi Cui</h1>
-                            <p class="profile-info">
-                                A software engineer with a passion for all things computer science. 
-                                I've dabbled in everything from networking to machine learning to embedded systems.
-                                <br/> <br/>
-                                You can find out more about me on my LinkedIn profile and GitHub. 
-                                While you're here take some time to explore the Mandelbrot Set
-                                in the WebGL app to the right.
-                            </p>
-                        </div>
+                <div class="grid-item">
+                    <div>
+                        <h1>Hi, I'm Qi Cui</h1>
+                        <p class="profile-info">
+                            A software engineer with a passion for all things computer science.
+                            I've dabbled in everything from networking to machine learning to embedded systems.
+                            <br /> <br />
+                            You can find out more about me on my LinkedIn profile and GitHub.
+                            <span id="mandelbrot-blurb">While you're here take some time to explore the Mandelbrot Set
+                                in the <span id="renderer-name">WebGL</span> app to the right.</span>
+                        </p>
                     </div>
-               
-                    <div id="control-info" class="grid-item">   
-                        <div>
-                            <h2>Controls</h2>
-                            <table id="app-info">
-                                <tr>
-                                    <td>Zoom</td>
-                                    <td>Q / W or Mouse Wheel</td>
-                                </tr>
-                                <tr>
-                                    <td>Move</td>
-                                    <td>⭠ ⭢ ⭡ ⭣ or Click and Drag <br/> Touch and Pinch on mobile</td>
-                                </tr>
-                                <tr>
-                                    <td>Detail</td>
-                                    <td>A - Increase, S - Decrease</td>
-                                </tr>
-                                <tr>
-                                    <td>Info</td>
-                                    <td>D</td>
-                                </tr>
-                            </table>
-                        </div>
+                </div>
+
+                <div id="control-info" class="grid-item">
+                    <div>
+                        <h2>Controls</h2>
+                        <table id="app-info">
+                            <tr>
+                                <td>Zoom</td>
+                                <td>Q / W or Mouse Wheel</td>
+                            </tr>
+                            <tr>
+                                <td>Move</td>
+                                <td>Arrow Keys, Mouse or Touch</td>
+                            </tr>
+                            <tr>
+                                <td>Detail</td>
+                                <td>A - Increase, S - Decrease</td>
+                            </tr>
+                            <tr>
+                                <td>Expand</td>
+                                <td>F</td>
+                            </tr>
+                            <tr>
+                                <td>Info</td>
+                                <td>D</td>
+                            </tr>
+                        </table>
                     </div>
                 </div>
             </div>
         </div>
-        
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/5.3.7/pixi.min.js"></script>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/hammer.js/2.0.8/hammer.min.js"></script>
-        <script src="js/shaders.js"></script>
-        <script src="js/mandelbrot.js"></script>
-    </body>
-</html>
+    </div>
 
+    <script type="module">
+        const app = document.getElementById('app');
+
+        const loadScript = (src) => new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = src;
+            script.onload = resolve;
+            script.onerror = reject;
+            document.body.appendChild(script);
+        });
+
+        async function tryWebGPU() {
+            if (!navigator.gpu) return false;
+
+            try {
+                const adapter = await navigator.gpu.requestAdapter();
+                if (!adapter) return false;
+
+                const device = await adapter.requestDevice({
+                    requiredLimits: {
+                        maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize,
+                        maxBufferSize: adapter.limits.maxBufferSize,
+                    },
+                });
+
+                await Promise.all([
+                    loadScript('https://cdn.jsdelivr.net/npm/interactjs/dist/interact.min.js'),
+                    loadScript('https://cdn.jsdelivr.net/npm/bignumber.js@11.1.5/dist/bignumber.min.js'),
+                ]);
+
+                const { startWebGPU } = await import('./webgpu/main.mjs');
+                startWebGPU(app, device);
+                return true;
+
+            } catch (err) {
+                console.warn('WebGPU unavailable, falling back to WebGL:', err);
+                return false;
+            }
+        }
+
+        async function tryWebGL() {
+            try {
+                await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pixi.js/5.3.7/pixi.min.js');
+                if (!window.PIXI?.utils?.isWebGLSupported()) return false;
+
+                await loadScript('https://cdnjs.cloudflare.com/ajax/libs/hammer.js/2.0.8/hammer.min.js');
+                await loadScript('webgl/shaders.js');
+                await loadScript('webgl/mandelbrot.js');
+
+                return true;
+
+            } catch (err) {
+                console.warn('WebGL unavailable:', err);
+                return false;
+            }
+        }
+
+        (async () => {
+            const rendererName = document.getElementById('renderer-name');
+
+            if (await tryWebGPU()) {
+                rendererName.textContent = 'WebGPU';
+            } else if (await tryWebGL()) {
+                rendererName.textContent = 'WebGL';
+            } else {
+                document.getElementById('mandelbrot-blurb').remove();
+                app.innerHTML = '<p class="unsupported">WebGPU and WebGL are not supported by your browser.</p>';
+            }
+        })();
+    </script>
+</body>
+
+</html>
