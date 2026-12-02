@@ -1,7 +1,6 @@
 export const ZERO_EXP = -1000000000;
 
 const POW2_52 = 4503599627370496; // 2^52
-const POW2_54 = 18014398509481984; // 2^54 (lifts subnormal f64 to normal)
 const INV_POW2_49 = 2 ** -49;
 const LOG10_2 = Math.log10(2);
 
@@ -65,21 +64,15 @@ const FloatExpProto = {
 export function makeFloatExp(val, expOffset = 0) {
     const obj = Object.create(FloatExpProto);
 
-    if (val === 0 || !Number.isFinite(val)) {
+    f64View[0] = val;
+    const hi = u32View[1];
+    const rawExp = (hi >>> 20) & 0x7ff;
+
+    if (rawExp === 0 || rawExp === 0x7ff) {
         obj.m = 0.0;
         obj.e = ZERO_EXP;
 
         return obj;
-    }
-
-    f64View[0] = val;
-    let hi = u32View[1];
-    let rawExp = (hi >>> 20) & 0x7ff;
-
-    if (rawExp === 0) {
-        f64View[0] = val * POW2_54;
-        hi = u32View[1];
-        rawExp = ((hi >>> 20) & 0x7ff) - 54;
     }
 
     u32View[1] = (hi & 0x800fffff) | (1023 << 20);
