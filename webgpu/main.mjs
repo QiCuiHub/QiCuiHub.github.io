@@ -1,5 +1,10 @@
 import { initWebGPU, submitRender } from './wgsl.mjs';
-import { bignumber_to_floatexp, computeReferenceOrbit } from './converters.mjs';
+import {
+    makeFloatExp,
+    numberToFixed,
+    fixedToDecimal,
+    computeReferenceOrbit
+} from './converters.mjs';
 
 export function startWebGPU(container, device) {
     const debug = document.createElement('div');
@@ -35,14 +40,26 @@ export function startWebGPU(container, device) {
     let width = Math.max(1, container.clientWidth);
     let height = Math.max(1, container.clientHeight);
 
-    let scale = new BigNumber(2.4).dividedBy(Math.min(width, height));
-    let cx = new BigNumber('-0.5');
-    let cy = new BigNumber('0.0');
-    let speed = scale;
+    const calcPrecBits = (s) => Math.max(128, Math.ceil((Math.max(0, -s.e) + 64) / 64) * 64);
+
+    let scale = makeFloatExp(2.4 / Math.min(width, height));
+    let precBits = calcPrecBits(scale);
+    let cx = numberToFixed(-0.5, precBits);
+    let cy = 0n;
     let baseScale = scale;
-    let baseSpeed = speed;
     let iterations = 180;
     let anchorInfo = { x: Math.floor(width / 2), y: Math.floor(height / 2), iterations: 180 };
+
+    function syncPrecision() {
+        const nextPrec = calcPrecBits(scale);
+
+        if (nextPrec > precBits) {
+            const shift = BigInt(nextPrec - precBits);
+            cx <<= shift;
+            cy <<= shift;
+            precBits = nextPrec;
+        }
+    }
 
     window.addEventListener('keydown', (e) => {
         if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -50,6 +67,9 @@ export function startWebGPU(container, device) {
         if (e.key === 'd' || e.key === 'D') {
             debugMode = !debugMode;
             debug.style.display = debugMode ? 'block' : 'none';
+
+            if (debugMode) updateDebugText();
+
             rendering = true;
             return;
         }
@@ -124,20 +144,15 @@ export function startWebGPU(container, device) {
         e.preventDefault();
         if (e.deltaY === 0) return;
 
-        const decimalPlaces = Math.max(40, (scale.e < 0 ? -scale.e : 0) + 20);
-        BigNumber.config({ DECIMAL_PLACES: decimalPlaces });
-
-        if (Math.sign(e.deltaY) > 0) {
-            scale = scale.dividedBy(SCROLL_ZOOM_SENSITIVITY).dp(decimalPlaces);
-            speed = speed.dividedBy(SCROLL_ZOOM_SENSITIVITY).dp(decimalPlaces);
-        } else {
-            scale = scale.multipliedBy(SCROLL_ZOOM_SENSITIVITY).dp(decimalPlaces);
-            speed = speed.multipliedBy(SCROLL_ZOOM_SENSITIVITY).dp(decimalPlaces);
-        }
+        scale = Math.sign(e.deltaY) > 0
+            ? scale.div(SCROLL_ZOOM_SENSITIVITY)
+            : scale.mul(SCROLL_ZOOM_SENSITIVITY);
+        syncPrecision();
 
         if (scrolling !== null) {
             clearTimeout(scrolling);
         }
+
         scrolling = setTimeout(() => {
             scrolling = null;
             rendering = true;
@@ -153,8 +168,8 @@ export function startWebGPU(container, device) {
                     mousemoving = true;
                 },
                 move(event) {
-                    cx = cx.minus(speed.multipliedBy(event.dx));
-                    cy = cy.minus(speed.multipliedBy(event.dy));
+                    cx -= scale.toFixedDelta(event.dx, precBits);
+                    cy -= scale.toFixedDelta(event.dy, precBits);
                     rendering = true;
                 },
                 end() {
@@ -168,13 +183,14 @@ export function startWebGPU(container, device) {
                 start() {
                     mousemoving = true;
                     baseScale = scale;
-                    baseSpeed = speed;
                 },
                 move(event) {
-                    scale = baseScale.dividedBy(event.scale);
-                    speed = baseSpeed.dividedBy(event.scale);
-                    cx = cx.minus(speed.multipliedBy(event.dx));
-                    cy = cy.minus(speed.multipliedBy(event.dy));
+                    if (event.scale > 0) {
+                        scale = baseScale.div(event.scale);
+                        syncPrecision();
+                    }
+                    cx -= scale.toFixedDelta(event.dx, precBits);
+                    cy -= scale.toFixedDelta(event.dy, precBits);
                     rendering = true;
                 },
                 end() {
@@ -185,13 +201,14 @@ export function startWebGPU(container, device) {
         });
 
     function updateDebugText() {
-        const digits = Math.max(4, -(scale.e ?? 0) + 5);
+        if (!debugMode) return;
+        const digits = Math.max(4, Math.max(0, -scale.exp10) + 5);
 
         debug.innerText = [
             `renderer: (webgpu) complexexp + pertubation`,
             `fps: ${avgFrameTime > 0 ? Math.round(1000 / avgFrameTime) : 0}`,
-            `x: ${cx.toFixed(digits)}`,
-            `y: ${cy.toFixed(digits)}`,
+            `x: ${fixedToDecimal(cx, precBits, digits)}`,
+            `y: ${fixedToDecimal(cy, precBits, digits)}`,
             `s: ${scale.toExponential(10)}`,
             `iterations: ${Math.floor(iterations)}`,
             `rendering: ${rendering || mousemoving || scrolling !== null || resizing !== null}`,
@@ -229,20 +246,16 @@ export function startWebGPU(container, device) {
         const delta = Math.min(elapsed / frameInterval, 4.0);
         lastRenderTime = timestamp;
 
-        const decimalPlaces = Math.max(40, (scale.e < 0 ? -scale.e : 0) + 20);
-        BigNumber.config({ DECIMAL_PLACES: decimalPlaces });
-
-        const compSpeed = speed.multipliedBy(delta * 8);
-        const compZoom = new BigNumber(Math.pow(ZOOM_SENSITIVITY, delta * 2));
+        const compZoom = Math.pow(ZOOM_SENSITIVITY, delta * 2);
 
         if (keyState['q']) {
-            scale = scale.multipliedBy(compZoom).dp(decimalPlaces);
-            speed = speed.multipliedBy(compZoom).dp(decimalPlaces);
+            scale = scale.mul(compZoom);
+            syncPrecision();
         }
 
         if (keyState['w']) {
-            scale = scale.dividedBy(compZoom).dp(decimalPlaces);
-            speed = speed.dividedBy(compZoom).dp(decimalPlaces);
+            scale = scale.div(compZoom);
+            syncPrecision();
         }
 
         if (keyState['s']) {
@@ -253,20 +266,24 @@ export function startWebGPU(container, device) {
             iterations += delta;
         }
 
+        const compSpeed = (keyState['ArrowUp'] || keyState['ArrowDown'] || keyState['ArrowRight'] || keyState['ArrowLeft'])
+            ? scale.toFixedDelta(delta * 8, precBits)
+            : 0n;
+
         if (keyState['ArrowUp']) {
-            cy = cy.minus(compSpeed).dp(decimalPlaces);
+            cy -= compSpeed;
         }
 
         if (keyState['ArrowDown']) {
-            cy = cy.plus(compSpeed).dp(decimalPlaces);
+            cy += compSpeed;
         }
 
         if (keyState['ArrowRight']) {
-            cx = cx.plus(compSpeed).dp(decimalPlaces);
+            cx += compSpeed;
         }
 
         if (keyState['ArrowLeft']) {
-            cx = cx.minus(compSpeed).dp(decimalPlaces);
+            cx -= compSpeed;
         }
 
         if (keyStateLen === 0) {
@@ -288,9 +305,9 @@ export function startWebGPU(container, device) {
         const anchorY = anchorInfo.y < h ? anchorInfo.y : halfH;
 
         const intIterations = Math.floor(iterations);
-        const anchorCx = cx.plus(scale.multipliedBy(anchorX - halfW)).dp(decimalPlaces);
-        const anchorCy = cy.plus(scale.multipliedBy(anchorY - halfH)).dp(decimalPlaces);
-        const orbit = computeReferenceOrbit(anchorCx, anchorCy, intIterations, decimalPlaces);
+        const anchorCx = cx + scale.toFixedDelta(anchorX - halfW, precBits);
+        const anchorCy = cy + scale.toFixedDelta(anchorY - halfH, precBits);
+        const orbit = computeReferenceOrbit(anchorCx, anchorCy, intIterations, precBits);
 
         const ss = (rendering || mousemoving || scrolling !== null || resizing !== null) ? 1 : 3;
 
@@ -298,7 +315,7 @@ export function startWebGPU(container, device) {
             ...[halfW, halfH],
             ...[w, h],
             ...[anchorX, anchorY],
-            ...bignumber_to_floatexp(scale),
+            ...scale,
             orbit.length,
             intIterations,
             debugMode,

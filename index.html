@@ -105,10 +105,7 @@
                     },
                 });
 
-                await Promise.all([
-                    loadScript('https://cdn.jsdelivr.net/npm/interactjs/dist/interact.min.js'),
-                    loadScript('https://cdn.jsdelivr.net/npm/bignumber.js@11.1.5/dist/bignumber.min.js'),
-                ]);
+                await loadScript('https://cdn.jsdelivr.net/npm/interactjs/dist/interact.min.js');
 
                 const { startWebGPU } = await import('./webgpu/main.mjs');
                 startWebGPU(app, device);
